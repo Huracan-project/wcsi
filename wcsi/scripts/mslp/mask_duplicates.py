@@ -1,11 +1,8 @@
-from pathlib import Path
-
 import huracanpy
 import numpy as np
 
 
-def main(filename_in, filename_out=None):
-    tracks = huracanpy.load(filename_in)
+def main(tracks):
 
     tracks_df = tracks[
         ["track_id", "time", "lon", "lat", "mslp_lon", "mslp_lat"]
@@ -41,20 +38,4 @@ def main(filename_in, filename_out=None):
     tracks.mslp_min[tracks.mslp_lon == 1e25] = np.nan
     tracks.mslp_min[record] = np.nan
 
-    if filename_out is None:
-        huracanpy.save(tracks, "tmp.nc")
-        tracks.close()
-        Path("tmp.nc").move(filename_in)
-    else:
-        huracanpy.save(tracks, filename_out)
-
-
-if __name__ == "__main__":
-    from argparse import ArgumentParser
-
-    argy = ArgumentParser()
-    argy.add_argument("filename_in")
-    argy.add_argument("filename_out", nargs="?", default=None)
-    args = argy.parse_args()
-    print(args)
-    main(args.filename_in, args.filename_out)
+    return tracks

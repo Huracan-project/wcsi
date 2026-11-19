@@ -1,14 +1,10 @@
-from pathlib import Path
-
-import huracanpy
 import numpy as np
 
 from wcsi import wcsi, nature, summary
 
-
-def main(filename_in, filename_out=None):
-    tracks = huracanpy.load(filename_in)
-
+def main(
+    tracks,
+):
     # If lon/lat associated with MSLP are NaN then no genuine minima was identified
     closed_mslp = ~np.isnan(tracks.mslp_min.values)
 
@@ -78,23 +74,4 @@ def main(filename_in, filename_out=None):
     track_ids = np.unique(tracks.track_id[tracks.wcs])
     table["WCS"] = np.isin(table.track_id, track_ids)
 
-    table.to_parquet(filename_in.replace(".nc", ".parquet"))
-
-    # Can't save to same filename, move after
-    if filename_out is None:
-        huracanpy.save(tracks, "tmp.nc")
-        tracks.close()
-        Path("tmp.nc").move(filename_in)
-    else:
-        huracanpy.save(tracks, filename_out)
-
-
-if __name__ == "__main__":
-    from argparse import ArgumentParser
-
-    argy = ArgumentParser()
-    argy.add_argument("filename_in")
-    argy.add_argument("filename_out", nargs="?", default=None)
-    args = argy.parse_args()
-    print(args)
-    main(args.filename_in, args.filename_out)
+    return tracks, table

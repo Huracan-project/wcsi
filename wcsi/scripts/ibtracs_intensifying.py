@@ -1,9 +1,6 @@
 from itertools import pairwise
-from pathlib import Path
 from textwrap import fill
 
-from cyclopts import App
-import huracanpy
 from matplotlib.lines import Line2D
 from matplotlib.patches import (
     FancyArrowPatch,
@@ -21,11 +18,6 @@ from wcsi import wcsi
 from wcsi.plot.trackplot import natures as TRACK_NATURES
 
 
-DATA_DIR = Path("/home/lsaffin/Documents/meteorology/data/huracan/tracks")
-OUTPUT_FILE = Path("ibtracs_intensifying.csv")
-PLOT_FILE = Path("ibtracs_intensifying_sankey.pdf")
-PLOT_FILE_2007 = Path("ibtracs_intensifying_sankey_2007-2024.pdf")
-FLOWCHART_FILE = Path("ibtracs_intensifying_flowchart.pdf")
 TROPICAL_NATURE = "TS"
 VALID_INTENSIFICATION_NATURES = ("TS", "MX", "NR", "DS")
 INELIGIBLE_TRACK_NATURES = ("ET", "SS")
@@ -47,9 +39,9 @@ SANKEY_NODE_LABELS = {
     "Not enough valid wind and nature data": "Insufficient",
     "Valid wind and nature data": "Sufficient",
     "Not intensifying": "Not intensifying",
-    "TS/MX/NR/DS and flat": "TS/MX/NR/DS and flat",
-    "TS/MX/NR/DS and intensifying": "TS/MX/NR/DS and intensifying",
-    "TS and intensifying": "TS and intensifying",
+    "TS/MX/NR/DS and flat": "TC-like and flat",
+    "TS/MX/NR/DS and intensifying": "TC-like and intensifying",
+    "TS and intensifying": "Tropical and intensifying",
 }
 SANKEY_CATEGORY_LABEL = "{category}"
 SANKEY_NOT_INTENSIFYING_CATEGORY_LABEL = "Cat {category}"
@@ -70,59 +62,27 @@ SANKEY_LEGEND_Y = 0.15
 WCSI_ALPHA = 1.0
 NON_WCSI_ALPHA = 0.7
 
-app = App()
-
-
-@app.default
 def main(
-    *,
-    summary_file: Path = DATA_DIR / "WCSI_summary_all.parquet",
-    tracks_file: Path = DATA_DIR / "IBTrACS.nc",
-    output_file: Path = OUTPUT_FILE,
-    plot_file: Path = PLOT_FILE,
-    plot_file_2007: Path = PLOT_FILE_2007,
-    flowchart_file: Path = FLOWCHART_FILE,
-    saved_summary: Path | None = None,
+    summary,
+    ibtracs,
+    saved_summary=None,
 ):
-    """Classify IBTrACS intensification or report an existing saved result.
-
-    Parameters
-    ----------
-    summary_file
-        WCSI summary parquet used to select and describe IBTrACS tracks.
-    tracks_file
-        IBTrACS track file used when calculating new classifications.
-    output_file
-        CSV written after calculating new classifications.
-    plot_file
-        Proportional 1979--2024 classification Sankey plot to create.
-    plot_file_2007
-        Proportional 2007--2024 classification Sankey plot to create.
-    flowchart_file
-        Portrait node-based classification flowchart to create.
-    saved_summary
-        Existing CSV produced by this script. When supplied, skip track preparation
-        and classification and only print its summary.
-    """
+    """Classify IBTrACS intensification and build its summary figures."""
     if saved_summary is not None:
-        comparison = print_summary(pd.read_csv(saved_summary))
-        comparison_1979 = subset_years(comparison, 1979, 2024)
-        plot_summary(comparison_1979, plot_file)
-        plot_summary(subset_years(comparison, 2007, 2024), plot_file_2007)
-        plot_flowchart(comparison_1979, flowchart_file)
-        return
-
-    summary = pd.read_parquet(summary_file)
-    summary = summary.loc[summary.id_ibtracs != ""].copy()
-
-    ibtracs = huracanpy.load(str(tracks_file))[["track_id", "time", "wind", "nature"]]
-    ibtracs = ibtracs.hrcn.sel_id(summary.id_ibtracs.unique())
-    results = classify_tracks(ibtracs, summary.id_ibtracs.unique())
-    comparison = print_summary(summary, results, output_file=output_file)
+        comparison = print_summary(saved_summary)
+    else:
+        summary = summary.loc[summary.id_ibtracs != ""].copy()
+        ibtracs = ibtracs[["track_id", "time", "wind", "nature"]]
+        ibtracs = ibtracs.hrcn.sel_id(summary.id_ibtracs.unique())
+        results = classify_tracks(ibtracs, summary.id_ibtracs.unique())
+        comparison = print_summary(summary, results)
     comparison_1979 = subset_years(comparison, 1979, 2024)
-    plot_summary(comparison_1979, plot_file)
-    plot_summary(subset_years(comparison, 2007, 2024), plot_file_2007)
-    plot_flowchart(comparison_1979, flowchart_file)
+    return (
+        comparison,
+        plot_summary(comparison_1979),
+        plot_summary(subset_years(comparison, 2007, 2024)),
+        plot_flowchart(comparison_1979),
+    )
 
 
 def subset_years(summary, start_year, end_year):
@@ -274,7 +234,7 @@ def classification_result(track_id, *, status):
     }
 
 
-def print_summary(summary, results=None, *, output_file=None):
+def print_summary(summary, results=None):
     """Print each classification stage and its summary-data breakdown."""
     if results is None:
         comparison = summary.copy()
@@ -332,9 +292,6 @@ def print_summary(summary, results=None, *, output_file=None):
             if not subset.empty:
                 print_breakdown(label, subset, include_results=stage == "outcome")
 
-    if output_file is not None:
-        comparison.to_csv(output_file, index=False)
-        print(f"\nSaved per-track results to {output_file}")
     return comparison
 
 
@@ -359,7 +316,7 @@ def print_breakdown(title, tracks, *, include_results=False):
     print(table.to_string())
 
 
-def plot_summary(summary, filename):
+def plot_summary(summary):
     """Plot a proportional Sankey of the classification decisions."""
     data, stages, orders = prepare_plot_data(summary)
     data, stages, orders, display_labels = prepare_sankey_tree(data, stages, orders)
@@ -395,9 +352,7 @@ def plot_summary(summary, filename):
         ylim=(bottom - 0.025, title_y + 0.025),
     )
     ax.axis("off")
-    fig.savefig(filename, bbox_inches="tight", dpi=300)
-    plt.close(fig)
-    print(f"Saved proportional Sankey plot to {filename}")
+    return fig
 
 
 def prepare_sankey_tree(data, stages, orders):
@@ -605,7 +560,7 @@ def prepare_plot_data(summary):
     return data, stages, orders
 
 
-def plot_flowchart(summary, filename):
+def plot_flowchart(summary):
     """Plot every classification path as a compact portrait tree."""
     data, stages, orders = prepare_plot_data(summary)
     stage_titles = {
@@ -636,9 +591,7 @@ def plot_flowchart(summary, filename):
     ax.set(xlim=(-0.02, 1.02), ylim=(-0.01, 1.04))
     ax.axis("off")
     fig.subplots_adjust(left=0.015, right=0.985, top=0.985, bottom=0.015)
-    fig.savefig(filename, bbox_inches="tight", dpi=300)
-    plt.close(fig)
-    print(f"Saved portrait classification flowchart to {filename}")
+    return fig
 
 
 def build_flowchart_tree(data, stages, orders):
@@ -1153,7 +1106,3 @@ def add_sankey_legends(ax, colors):
         fontsize=7,
         title_fontsize=8,
     )
-
-
-if __name__ == "__main__":
-    app()

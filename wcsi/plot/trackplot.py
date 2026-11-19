@@ -1,11 +1,6 @@
 from datetime import timedelta
 from itertools import groupby
-from pathlib import Path
-
 from cartopy.crs import EqualEarth, Geodetic, PlateCarree
-from cyclopts import App
-import huracanpy
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -15,8 +10,6 @@ from tqdm import tqdm
 
 from wcsi.plot._colors import COLORS
 from wcsi.summary import filters
-
-app = App()
 
 projection = EqualEarth
 transform = Geodetic()
@@ -401,7 +394,7 @@ def cpsplot(ax, axt1, axt2, time, b, vtl, vtu, dvort):
     showlimit(ax, time, b, 15, above=False, color="k")
 
     l1 = axt1.plot(time, vtl, "-C3", label=r"V$_\mathrm{T}^\mathrm{L}$")
-    l2 = axt1.plot(time, vtu, "--C3", label=r"V$_\mathrm{T}^\mathrm{U}$")
+    axt1.plot(time, vtu, "--C3", label=r"V$_\mathrm{T}^\mathrm{U}$")
     showlimit(axt1, time, vtl, 0, color="C3")
     showlimit(axt1, time, vtu, 0, color="C3")
 
@@ -433,12 +426,6 @@ def combined_legend(ax, lines):
     ax.legend(lines, labels)
 
 
-def save_and_close(fig, filename):
-    fig.savefig(filename)
-    fig.clear()
-    plt.close(fig)
-
-
 def showlimit(ax, x, y, ylim, above=True, color="k"):
     ax.axhline(ylim, color=color)
 
@@ -450,29 +437,13 @@ def showlimit(ax, x, y, ylim, above=True, color="k"):
     ax.fill_between(x, y_masked, ylim, color=color, alpha=0.25)
 
 
-@app.default
 def main(
-    data_path: Path = Path("."),
-    reanalysis_fname: str = "ERA5.nc",
-    ibtracs_fname: str = "IBTrACS.nc",
-    superbt_fname: str = "superbt.nc",
-    summary_fname: str = "WCSI_summary_all.parquet",
+    tracks,
+    ibtracs,
+    superbt,
+    table,
     reanalysis_label="era5",
-    plot_path: Path = Path("."),
 ):
-    """
-    Parameters
-    ----------
-    data_path
-    era5_fname
-    ibtracs_fname
-    superbt_fname
-    summary_fname
-    plot_path
-    """
-    tracks = huracanpy.load(str(data_path / reanalysis_fname))
-    ibtracs = huracanpy.load(str(data_path / ibtracs_fname))
-    superbt = huracanpy.load(str(data_path / superbt_fname))
     # Simplify superBT natures
     superbt.nature[np.isin(superbt.nature, ["TD", "HU", "TY", "TC", "ST"])] = "TS"
     superbt.nature[superbt.nature == "SD"] = "SS"
@@ -480,7 +451,6 @@ def main(
     superbt.nature[superbt.nature == "PT"] = "EX"
     superbt.nature[superbt.nature == "TW"] = "WV"
 
-    table = pd.read_parquet(str(data_path / summary_fname))
     if reanalysis_label != "era5":
         table["WCSI"] = table[f"id_{reanalysis_label}"] != -1
 
@@ -489,13 +459,13 @@ def main(
     )
 
     # Specific tracks for WCSI paper
-    _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path)
+    yield from _main(tracks, ibtracs, superbt, table, reanalysis_label)
 
     # Plot all tracks
-    plot_all(tracks, ibtracs, superbt, table, reanalysis_label, plot_path)
+    yield from plot_all(tracks, ibtracs, superbt, table, reanalysis_label)
 
 
-def _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
+def _main(tracks, ibtracs, superbt, table, reanalysis_label):
     # Only show subset of natures that appear in tracks for paper
     natures_ibtracs = natures["ibtracs"]
     natures["ibtracs"] = {key: natures_ibtracs[key] for key in ["TS", "ET"]}
@@ -514,8 +484,7 @@ def _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
         extents=extents_paper,
     )
     ax["A"].set_title("Hurricane Iris 1995")
-    fig.savefig(plot_path / "iris_1995.pdf")
-    plt.close(fig)
+    yield "iris_1995.pdf", fig
 
     # False negative Earl
     table_ = table[table.id_ibtracs == "1986254N22309"]
@@ -529,8 +498,7 @@ def _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
         extents=extents_paper,
     )
     ax["A"].set_title("Hurricane Earl 1986")
-    fig.savefig(plot_path / "earl_1986.pdf")
-    plt.close(fig)
+    yield "earl_1986.pdf", fig
 
     if reanalysis_label == "era5":
         # Invest
@@ -546,8 +514,7 @@ def _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
             extents=extents_paper,
         )
         ax["A"].set_title("Invest b8l 2013")
-        fig.savefig(plot_path / "invest_b8l_2013.pdf")
-        plt.close(fig)
+        yield "invest_b8l_2013.pdf", fig
 
         # False positives
         table_ = table[np.isin(table.id_era5, [67491, 67214, 195394])]
@@ -560,81 +527,54 @@ def _main(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
             track = tracks.hrcn.sel_id(row.id_era5)
             fig, ax = track_overview(track, extents=extents_paper)
             ax["A"].set_title(f"False Positive {titles[m]} ({row.storm_start.year})")
-            fig.savefig(
-                plot_path / f"false-positive_{row.id_era5}_{row.storm_start.year}.pdf"
-            )
-            plt.close(fig)
+            yield f"false-positive_{row.id_era5}_{row.storm_start.year}.pdf", fig
 
     natures["ibtracs"] = natures_ibtracs
     natures["superbt"] = natures_superbt
 
 
-def plot_all(tracks, ibtracs, superbt, table, reanalysis_label, plot_path):
+def plot_all(tracks, ibtracs, superbt, table, reanalysis_label):
     hits, misses, false_alarms, invests = filters.categories(
         table, "WCSI", invests=True, label=reanalysis_label
     )
 
-    (plot_path / "hit").mkdir(exist_ok=True)
-
     for n, row in tqdm(hits.iterrows(), total=len(hits)):
         track_id = row[f"id_{reanalysis_label}"]
-        fname = plot_path / "hit" / f"hit_{row.id_ibtracs}_{track_id}.png"
-        if not fname.exists():
-            track = tracks.hrcn.sel_id(track_id)
-            ib = ibtracs.hrcn.sel_id(row.id_ibtracs)
-            fig, axes = track_overview(
-                track=track, obs=ib, dataset_label=reanalysis_label.upper()
-            )
-            save_and_close(fig, fname)
+        track = tracks.hrcn.sel_id(track_id)
+        ib = ibtracs.hrcn.sel_id(row.id_ibtracs)
+        fig, _axes = track_overview(
+            track=track, obs=ib, dataset_label=reanalysis_label.upper()
+        )
+        yield f"hit/hit_{row.id_ibtracs}_{track_id}.png", fig
 
-    (plot_path / "miss").mkdir(exist_ok=True)
     for n, row in tqdm(misses.iterrows(), total=len(misses)):
         track_id = row[f"id_{reanalysis_label}"]
         track_id_for_name = "" if track_id == -1 else track_id
 
-        fname = plot_path / "miss" / f"miss_{row.id_ibtracs}_{track_id_for_name}.png"
-        if not fname.exists():
-            track = None if track_id == -1 else tracks.hrcn.sel_id(track_id)
-            ib = ibtracs.hrcn.sel_id(row.id_ibtracs)
-            fig, axes = track_overview(
-                track=track, obs=ib, dataset_label=reanalysis_label.upper()
-            )
-            save_and_close(fig, fname)
+        track = None if track_id == -1 else tracks.hrcn.sel_id(track_id)
+        ib = ibtracs.hrcn.sel_id(row.id_ibtracs)
+        fig, _axes = track_overview(
+            track=track, obs=ib, dataset_label=reanalysis_label.upper()
+        )
+        yield f"miss/miss_{row.id_ibtracs}_{track_id_for_name}.png", fig
 
-    (plot_path / "invest").mkdir(exist_ok=True)
     for n, row in tqdm(invests.iterrows(), total=len(invests)):
         track_id = row[f"id_{reanalysis_label}"]
-        fname = (
-            plot_path
-            / "invest"
-            / f"invest_{row[f'id_superbt_{reanalysis_label}']}_{track_id}.png"
+        track = tracks.hrcn.sel_id(row[f"id_{reanalysis_label}"])
+        ib = superbt.hrcn.sel_id(row[f"id_superbt_{reanalysis_label}"])
+        fig, _axes = track_overview(
+            track=track,
+            obs=ib,
+            obs_label="SuperBT",
+            dataset_label=reanalysis_label.upper(),
         )
-        if not fname.exists():
-            track = tracks.hrcn.sel_id(row[f"id_{reanalysis_label}"])
-            ib = superbt.hrcn.sel_id(row[f"id_superbt_{reanalysis_label}"])
-            fig, axes = track_overview(
-                track=track,
-                obs=ib,
-                obs_label="SuperBT",
-                dataset_label=reanalysis_label.upper(),
-            )
-            save_and_close(fig, fname)
+        invest_id = row[f"id_superbt_{reanalysis_label}"]
+        yield f"invest/invest_{invest_id}_{track_id}.png", fig
 
-    (plot_path / "false_alarm").mkdir(exist_ok=True)
     for n, row in tqdm(false_alarms.iterrows(), total=len(false_alarms)):
         track_id = row[f"id_{reanalysis_label}"]
-        fname = plot_path / "false_alarm" / f"false_alarm_{track_id}.png"
-        if not fname.exists():
-            track = tracks.hrcn.sel_id(track_id)
-            fig, axes = track_overview(
-                track=track, dataset_label=reanalysis_label.upper()
-            )
-            save_and_close(fig, fname)
-
-
-if __name__ == "__main__":
-    # CODEX
-    # This module is a batch image exporter.  A GUI backend can retain native canvas
-    # resources while thousands of figures are produced, even after ``plt.close``.
-    mpl.use("Agg")
-    app()
+        track = tracks.hrcn.sel_id(track_id)
+        fig, _axes = track_overview(
+            track=track, dataset_label=reanalysis_label.upper()
+        )
+        yield f"false_alarm/false_alarm_{track_id}.png", fig

@@ -2,7 +2,6 @@ import huracanpy
 import numpy as np
 import pandas as pd
 
-
 # Column names with dtype and fill value because pandas fills unknown values with NaN
 # when merging
 columns = {
@@ -28,67 +27,70 @@ columns = {
 }
 
 
-def main():
-    # Load datasets
-    tracks_era5 = huracanpy.load("ERA5.nc")
-    ibtracs = huracanpy.load("IBTrACS.nc")
-    ibtracs_summary = pd.read_parquet("ibtracs_summary.parquet")
-
-    syclops = huracanpy.load(
-        "SyCLoPS_classified_ERA5_1940_2024_6hr.parquet", rename=dict(tid="track_id")
-    )
-    syclops = syclops.isel(record=syclops.track_info.str.contains("Track_TC"))
-
-    # Only analyse WCSI subset of JRA3Q here
-    tracks_jra3q = huracanpy.load("JRA3Q.nc")
-    tracks_jra3q = tracks_jra3q.hrcn.sel_id(
-        np.unique(tracks_jra3q.track_id[tracks_jra3q.wcsi])
-    )
-
-    tracks_superbt = huracanpy.load("superbt.nc")
-
-    # Load summary for ERA5
-    summary = pd.read_parquet("ERA5.parquet").rename(
+def main(
+    tracks_era5,
+    ibtracs,
+    ibtracs_summary,
+    summary,
+    syclops,
+    tracks_jra3q,
+    tracks_superbt,
+    tracks_tcident,
+    tracks_nolat_tcident,
+):
+    summary = summary.rename(
         columns=dict(is_tc="WCSI", track_id="id_era5")
     )
 
     # Add H2017 and H2017-nolat
-    summary = combine_filters(summary, tracks_era5)
+    summary = combine_filters(
+        summary, tracks_era5, tracks_tcident, tracks_nolat_tcident
+    )
 
     # Match ERA5 to IBTrACS
     print("Match ERA5 to IBTrACS")
     summary = match_ibtracs(summary, tracks_era5, ibtracs)
     summary = summary.merge(ibtracs_summary, on="id_ibtracs", how="outer")
-    summary.to_parquet("WCSI-IBTrACS_summary.parquet")
+
+    # Drop unused ERA5 tracks (not TC by any method or matched with IBTrACS)
+    tracks_era5 = tracks_era5.hrcn.sel_id(
+        summary.loc[
+            summary.H2017_nolat | summary.WCS | (summary.id_ibtracs != ""), "id_era5"
+        ]
+    )
 
     # Add SyCLoPS tracks
     print("Add SyCLoPS")
+    syclops = syclops.isel(record=syclops.track_info.str.contains("Track_TC"))
     summary = add_other(summary, tracks_era5, syclops, "syclops", ibtracs)
-    summary.to_parquet("WCSI-IBTrACS-SyCLoPS_summary.parquet")
 
     # Add WCSI information for JRA3Q
     print("Add JRA3Q")
+    # Only analyse WCSI subset of JRA3Q here
+    tracks_jra3q = tracks_jra3q.hrcn.sel_id(
+        np.unique(tracks_jra3q.track_id[tracks_jra3q.wcsi])
+    )
     summary = add_other(summary, tracks_era5, tracks_jra3q, "jra3q", ibtracs)
-    summary.to_parquet("WCSI-IBTrACS-SyCLoPS-JRA3Q_summary.parquet")
 
     # Look for matches between invests and ERA5 tracks that don't already have a match
     # in IBTrACS
     print("Match invests")
+    ibtracs.close()
     summary = match_invests(
         summary,
         tracks_superbt,
         dict(era5=tracks_era5, jra3q=tracks_jra3q, syclops=syclops),
     )
 
-    summary.to_parquet("WCSI_summary_all.parquet")
+    return summary
 
 
-def combine_filters(summary, tracks):
+def combine_filters(summary, tracks, tracks_tcident, tracks_nolat_tcident):
     # Could match up track ID original, but matching the origin of track is quick and
     # easy enough
     print("Matching genesis points")
-    tracks_tcident = load_genesis_points("ERA5_tcident.nc")
-    tracks_nolat_tcident = load_genesis_points("ERA5_nolat-tcident.nc")
+    tracks_tcident = load_genesis_points(tracks_tcident)
+    tracks_nolat_tcident = load_genesis_points(tracks_nolat_tcident)
 
     for name, points in [
         ("H2017-nolat", tracks_nolat_tcident),
@@ -100,8 +102,8 @@ def combine_filters(summary, tracks):
     return summary
 
 
-def load_genesis_points(filename):
-    tracks = huracanpy.load(filename).hrcn.get_gen_vals()
+def load_genesis_points(tracks):
+    tracks = tracks.hrcn.get_gen_vals()
     track_ids = tracks.track_id.values
     tracks = tracks.rename(track_id="record").drop_vars("record")
 
@@ -244,7 +246,3 @@ def match_invests(summary, tracks_superbt, tracks_other):
     fix_columns(summary)
 
     return summary
-
-
-if __name__ == "__main__":
-    main()

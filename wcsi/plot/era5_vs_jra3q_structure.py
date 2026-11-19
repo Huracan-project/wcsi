@@ -107,7 +107,7 @@ def main(matched_lmi):
     fig.text(0.925, 0.5, "Pressure category", rotation=270, va="center")
     fig.autofmt_xdate()
 
-    plt.savefig("era5_vs_jra3q_structure.pdf")
+    return fig
 
 
 def plot_rolling_window(stats_datasets, axes, bins):
@@ -170,17 +170,3 @@ def rolling_window_stats(matched_lmi, half_window, datasets, bins):
             stats[dataset].append(stats_window)
 
     return {dataset: pd.DataFrame(stats[dataset]) for dataset in datasets}
-
-
-if __name__ == "__main__":
-    summary = pd.read_parquet("WCSI_summary_all.parquet")
-    matched_lmi = pd.read_parquet("matched_lmi.parquet")
-    matched_lmi = matched_lmi[
-        (matched_lmi.id_jra3q != -1) & (matched_lmi.id_era5 != -1)
-    ]
-
-    # Only take matched LMI where it is a "hit" for both ERA5 and JRA3Q
-    ibtracs_ids = np.unique(summary[summary.WCSI & (summary.id_jra3q != -1)].id_ibtracs)
-    matched_lmi = matched_lmi[np.isin(matched_lmi.id_ibtracs, ibtracs_ids)]
-
-    main(matched_lmi)

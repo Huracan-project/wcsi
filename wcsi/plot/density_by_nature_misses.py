@@ -1,4 +1,3 @@
-from pathlib import Path
 from string import ascii_lowercase
 
 from cartopy.crs import EqualEarth, PlateCarree
@@ -11,7 +10,6 @@ import xarray as xr
 
 from wcsi.summary import filters
 
-
 titles = ["Baroclinic", "Trough", "Mid-Level", "Other", "Vortex", "No Match"]
 natures = ["BC", "Tr", "MV", "Ot", "Vo"]
 
@@ -19,18 +17,20 @@ bounds = [0, 1, 2, 5, 10, 20, 30, 40, 41]
 norm = BoundaryNorm(boundaries=bounds, ncolors=256)
 
 
-def main():
-    if not Path("density_by_nature.nc").exists():
-        table = pd.read_parquet("WCSI_summary_all.parquet")
+def main(
+    table,
+    tracks,
+    ibtracs,
+    densities=None,
+):
+    if densities is None:
         table = filters.year(table, 2007)
 
-        hits, misses, false_alarms, invests = filters.categories(
+        _hits, misses, _false_alarms, _invests = filters.categories(
             table, "WCSI", invests=True
         )
-        tracks = huracanpy.load("ERA5.nc")
         tracks = tracks.hrcn.sel_id(np.unique(misses.id_era5))
 
-        ibtracs = huracanpy.load("IBTrACS.nc")
         ibtracs = ibtracs.hrcn.sel_id(misses.id_ibtracs)
         ibtracs = ibtracs.isel(record=np.isin(ibtracs.nature, ["TS", "MX", "NR", "DS"]))
 
@@ -59,9 +59,6 @@ def main():
         densities.append(ibtracs.hrcn.get_density(bin_size=5))
 
         densities = xr.concat(densities, dim="subset")
-        densities.to_netcdf("density_by_nature.nc")
-    else:
-        densities = xr.open_dataarray("density_by_nature.nc")
 
     # Density by four different categories
     fig, axes = plt.subplots(
@@ -96,8 +93,4 @@ def main():
     cbar_ax = fig.add_axes((0.1, 0.05, 0.8, 0.05))
     fig.colorbar(im, cax=cbar_ax, orientation="horizontal", label="Number of points")
 
-    plt.savefig("density_by_nature.pdf")
-
-
-if __name__ == "__main__":
-    main()
+    return fig, densities

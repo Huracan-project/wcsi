@@ -1,8 +1,6 @@
-import huracanpy
 import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm
 import numpy as np
-import pandas as pd
 
 from wcsi import wcsi
 from wcsi.summary import filters
@@ -18,7 +16,12 @@ hist2d_kwargs = dict(
 )
 
 
-def main():
+def main(
+    summary,
+    matched_lmi,
+    matched_lmi_superbt,
+    tracks,
+):
     fig, axes = plt.subplots(
         2,
         3,
@@ -34,10 +37,8 @@ def main():
     )
     colorbar_ax = fig.add_axes((0.1, 0.045, 0.87, 0.035))
 
-    summary = pd.read_parquet("WCSI_summary_all.parquet")
     summary = filters.year(summary, 2007)
 
-    matched_lmi = pd.read_parquet("matched_lmi.parquet")
     matched_lmi = matched_lmi[(matched_lmi.year >= 2007) & (matched_lmi.id_era5 != -1)]
 
     lmi_hits = matched_lmi[
@@ -50,10 +51,11 @@ def main():
     print("ERA5:", matched_lmi.mslp_era5.min(), matched_lmi.mslp_era5.max())
     print("IBTrACS:", matched_lmi.mslp_ibtracs.min(), matched_lmi.mslp_ibtracs.max())
 
-    matched_lmi = pd.read_parquet("matched_lmi_superbt.parquet")
-    matched_lmi = matched_lmi[(matched_lmi.year >= 2007) & (matched_lmi.id_era5 != -1)]
-    lmi_invest = matched_lmi[
-        np.isin(matched_lmi.id_ibtracs, summary.id_superbt_era5[summary.WCSI])
+    matched_lmi_superbt = matched_lmi_superbt[
+        (matched_lmi_superbt.year >= 2007) & (matched_lmi_superbt.id_era5 != -1)
+    ]
+    lmi_invest = matched_lmi_superbt[
+        np.isin(matched_lmi_superbt.id_ibtracs, summary.id_superbt_era5[summary.WCSI])
     ]
 
     print(
@@ -70,7 +72,6 @@ def main():
 
         print(counts.max())
 
-    tracks = huracanpy.load("ERA5.nc")
     for ax, subset in [
         (axes[1, 0], "H2017"),
         (axes[1, 1], "WCS"),
@@ -147,8 +148,4 @@ def main():
     for label, ax in zip("abcdef", axes.flat):
         ax.text(0.0, 1.05, f"({label})", transform=ax.transAxes)
 
-    plt.savefig("max_intensity_by_category.pdf")
-
-
-if __name__ == "__main__":
-    main()
+    return fig

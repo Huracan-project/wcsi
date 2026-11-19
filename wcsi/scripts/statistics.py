@@ -7,36 +7,28 @@ Statistics
         - Add uncertainty from binomial distribution
 """
 
-import huracanpy
 import numpy as np
 import pandas as pd
 from scipy.stats import binomtest
 
 from wcsi.summary import filters
 
-
-def main():
-    summary = pd.read_parquet("WCSI_summary_all.parquet")
-
+def main(summary, ibtracs, era5, jra3q, syclops):
+    outputs = {}
     stats = _main(summary, start_year=1979, invests=False)
-    stats.to_csv("WCSI_scores_1979-2024.csv")
+    outputs["WCSI_scores_1979-2024.csv"] = stats
     stats = _main(summary, start_year=2007, invests=True)
-    stats.to_csv("WCSI_scores_invests_2007-2024.csv")
+    outputs["WCSI_scores_invests_2007-2024.csv"] = stats
 
-    ibtracs = huracanpy.load("IBTrACS.nc")
-    era5 = huracanpy.load("ERA5.nc")
     era5_basin = era5.hrcn.get_basin(convention="ibtracs").values
     era5_track_id = era5.track_id.values
     del era5
 
-    jra3q = huracanpy.load("JRA3Q.nc")
     jra3q_basin = jra3q.hrcn.get_basin(convention="ibtracs").values
     jra3q_track_id = jra3q.track_id.values
     del jra3q
 
-    syclops = huracanpy.load(
-        "SyCLoPS_classified_ERA5_1940_2024_6hr.parquet", rename=dict(tid="track_id")
-    ).hrcn.sel_id(np.unique(summary.id_syclops))
+    syclops = syclops.hrcn.sel_id(np.unique(summary.id_syclops))
     syclops_basin = syclops.hrcn.get_basin(convention="ibtracs").values
     syclops_track_id = syclops.track_id.values
     del syclops
@@ -56,33 +48,34 @@ def main():
             | (np.isin(summary.id_syclops, syclops_ids) & notibtracs)
         ]
         stats = _main(summary_, start_year=1979, invests=False)
-        stats.to_csv(f"WCSI_scores_{basin}_1979-2024.csv")
+        outputs[f"WCSI_scores_{basin}_1979-2024.csv"] = stats
         stats = _main(summary_, start_year=2007, invests=True)
-        stats.to_csv(f"WCSI_scores_{basin}_invests_2007-2024.csv")
+        outputs[f"WCSI_scores_{basin}_invests_2007-2024.csv"] = stats
 
     # Repeat for IBTrACS >= 34kts
     summary_ = summary.copy()
     summary_.loc[~(summary_.ibtracs_category > -1), "id_ibtracs"] = ""
-    _main(summary_, start_year=1979, invests=False).to_csv(
-        "WCSI_scores_34kts_1979-2024.csv"
+    outputs["WCSI_scores_34kts_1979-2024.csv"] = _main(
+        summary_, start_year=1979, invests=False
     )
 
     # IBTrACS < 34 kts
-    _main(
+    outputs["WCSI_scores_weak_1979-2024.csv"] = _main(
         summary[summary_.ibtracs_category == -1], start_year=1979, invests=False
-    ).to_csv("WCSI_scores_weak_1979-2024.csv")
+    )
 
     # IBTrACS no valid wind data
-    _main(
+    outputs["WCSI_scores_nowind_1979-2024.csv"] = _main(
         summary[summary_.ibtracs_category.isnull()], start_year=1979, invests=False
-    ).to_csv("WCSI_scores_nowind_1979-2024.csv")
+    )
+    return outputs
 
 
 def _main(
     summary,
     start_year,
     invests=False,
-    subsets=["all", "H2017-nolat", "H2017", "WCS", "WCSI"],
+    subsets=("all", "H2017-nolat", "H2017", "WCS", "WCSI"),
 ):
     summary = filters.year(summary, start_year)
 
@@ -153,7 +146,3 @@ def statistic_with_errors(stats, label, x, y):
     stats[label] = x / y
     stats[f"{label}_low"] = ci.low
     stats[f"{label}_high"] = ci.high
-
-
-if __name__ == "__main__":
-    main()

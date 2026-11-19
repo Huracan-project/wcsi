@@ -3,7 +3,6 @@ from string import ascii_lowercase
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import numpy as np
-import pandas as pd
 
 from wcsi.plot._colors import COLORS
 
@@ -18,7 +17,9 @@ subsets = [
 colors = COLORS[2:]
 
 
-def main():
+def main(
+    scores,
+):
     # fig, axes = plt.subplots(
     #     4, 2, figsize=(8, 11), sharex="row", sharey="row", height_ratios=[1, 1, 1, 0.5]
     # )
@@ -50,9 +51,9 @@ def main():
     axes[0].set_axis_off()
     axes[1].tick_params(axis="y", labelleft=True)
 
-    stats = pd.read_csv("WCSI_scores_1979-2024.csv")
+    stats = scores["WCSI_scores_1979-2024.csv"]
     _main(stats, axes[1], marker="v")
-    stats = pd.read_csv("WCSI_scores_invests_2007-2024.csv")
+    stats = scores["WCSI_scores_invests_2007-2024.csv"]
     _main(stats, axes[1], marker="s")
     axes[1].set_title("Global")
 
@@ -67,7 +68,7 @@ def main():
         labelspacing=0.25,
         columnspacing=0.5,
     )
-    l2 = axes[0].legend(
+    axes[0].legend(
         handles=[
             Line2D([0], [0], color="k", linestyle="", marker="v", label="1979-2024"),
             Line2D([0], [0], color="k", linestyle="", marker="s", label="2007-2024"),
@@ -82,9 +83,9 @@ def main():
     for n, basin in enumerate(["WP", "EP", "NA", "NI", "SI", "SP"]):
         print(basin)
         ax = axes[n + 2]
-        stats = pd.read_csv(f"WCSI_scores_{basin}_1979-2024.csv")
+        stats = scores[f"WCSI_scores_{basin}_1979-2024.csv"]
         _main(stats, ax, marker="v")
-        stats = pd.read_csv(f"WCSI_scores_{basin}_invests_2007-2024.csv")
+        stats = scores[f"WCSI_scores_{basin}_invests_2007-2024.csv"]
         _main(stats, ax, marker="s")
 
         ax.set_title(basin)
@@ -112,7 +113,7 @@ def main():
             0, 1.05, f"({ascii_lowercase[n]})", transform=axes[n + 1].transAxes
         )
 
-    fig.savefig("roebber.pdf")
+    return fig
 
 
 def _main(stats, ax, marker="v", color=None):
@@ -170,7 +171,3 @@ def roebber_diagram(ax):
     bias = 2 ** np.arange(-5, 5, 0.25)
     for y in bias:
         ax.plot([0, 1], [0, y], "--k", alpha=0.5)
-
-
-if __name__ == "__main__":
-    main()

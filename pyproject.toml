@@ -32,6 +32,11 @@ docs = [
 
 [project.scripts]
 wcsi = "wcsi.scripts.wcsi:app"
+wcsi-data = "wcsi.scripts.cli:app"
+wcsi-plot = "wcsi.plot.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["wcsi*"]
 
 [tool.ruff.lint]
 ignore = ["I001", "C408", "DTZ001", "RUF022"]

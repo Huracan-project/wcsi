@@ -41,15 +41,10 @@ usecols = (
 )
 
 
-def main():
-    # Load a subset of variables from the full set of online IBTrACS data
-    ibtracs = huracanpy.load(
-        filename="tmp.csv",
-        source="ibtracs",
-        ibtracs_subset="ALL",
-        usecols=usecols,
-    )
-
+def main(
+    ibtracs,
+    superbt,
+):
     # Only include tracks within 1940-2024
     year = ibtracs.track_id.str.slice(0, 4).astype(int)
     ibtracs = ibtracs.isel(record=(year >= 1940) & (year <= 2024))
@@ -74,19 +69,12 @@ def main():
     ibtracs, summary = fill_wind_pressure(ibtracs)
 
     ibtracs_summary = ibtracs_summary.merge(summary, on="id_ibtracs", how="outer")
-    ibtracs_summary.to_parquet("ibtracs_summary.parquet")
-
-    ibtracs.hrcn.save("IBTrACS.nc")
-
-    # SuperBT
-    superbt = huracanpy.load(source="superbt").rename(
-        tccode="nature", vmax="wind", pmin="mslp"
-    )
+    superbt = superbt.rename(tccode="nature", vmax="wind", pmin="mslp")
     superbt["wind"] = (
         "record",
         superbt.wind.metpy.convert_units("m s-1").metpy.dequantify().values,
     )
-    superbt.hrcn.save("superbt.nc")
+    return ibtracs, ibtracs_summary, superbt
 
 
 def fill_wind_pressure(ibtracs):
@@ -259,7 +247,3 @@ def print_stats(ibtracs_summary):
                 "Long",
                 "\n",
             )
-
-
-if __name__ == "__main__":
-    main()

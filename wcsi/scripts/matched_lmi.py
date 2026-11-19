@@ -7,23 +7,11 @@ import huracanpy
 import numpy as np
 from tqdm import tqdm
 
-
-def main():
-    ibtracs = huracanpy.load("IBTrACS.nc")
-
-    datasets = dict(
-        era5=huracanpy.load("ERA5.nc"),
-        jra3q=huracanpy.load("JRA3Q.nc"),
-        ecan=huracanpy.load("ECMWF-OP-AN_TRACK.nc"),
-    )
-
+def main(ibtracs, datasets, superbt):
     matched_lmi = match_lmi(ibtracs, datasets)
-    matched_lmi.to_parquet("matched_lmi.parquet")
-
-    superbt = huracanpy.load("superbt.nc")
     superbt.nature[:] = "TS"
-    matched_lmi = match_lmi(superbt, datasets)
-    matched_lmi.to_parquet("matched_lmi_superbt.parquet")
+    matched_lmi_superbt = match_lmi(superbt, datasets)
+    return matched_lmi, matched_lmi_superbt
 
 
 def match_lmi(ibtracs, datasets):
@@ -88,7 +76,3 @@ def match_lmi(ibtracs, datasets):
         matched_lmi[column] = matched_lmi[column].astype(int)
 
     return matched_lmi
-
-
-if __name__ == "__main__":
-    main()

@@ -40,7 +40,11 @@ cmap_kwargs = dict(
 )
 
 
-def main(summary, matched_lmi):
+def main(
+    summary,
+    matched_lmi,
+    summary_ibtracs,
+):
     matched_lmi = matched_lmi[
         (matched_lmi.id_jra3q != -1) & (matched_lmi.id_era5 != -1)
     ]
@@ -50,6 +54,7 @@ def main(summary, matched_lmi):
         half_window=5,
         datasets=["era5", "jra3q"],
         bins=category_bins,
+        summary_ibtracs=summary_ibtracs,
     )
 
     summary = filters.year(summary, 2007)
@@ -102,7 +107,7 @@ def main(summary, matched_lmi):
     fig.text(0.925, 0.4, "Pressure category", rotation=270, va="center")
     fig.autofmt_xdate()
 
-    plt.savefig("era5_vs_jra3q.pdf")
+    return fig
 
 
 def plot_venn(sets, invest_counts, ax):
@@ -299,9 +304,10 @@ def plot_rolling_window(stats_datasets, axes, bins):
         axes[0].axhline(y, color="k", zorder=-1, linewidth=0.1, alpha=0.5)
 
 
-def rolling_window_stats(summary, matched_lmi, half_window, datasets, bins):
+def rolling_window_stats(
+    summary, matched_lmi, half_window, datasets, bins, summary_ibtracs
+):
     stats = {dataset: [] for dataset in datasets}
-    summary_ibtracs = pd.read_csv("ibtracs_intensifying.csv")
     ibtracs_year = summary_ibtracs.id_ibtracs.str.slice(0, 4).astype(int)
     stats["ibtracs"] = []
     for start_year in tqdm(range(1948, 2024 + 1 - 2 * half_window)):
@@ -397,17 +403,10 @@ def plot_matched_lmi(matched_lmi, datasets, axes):
                 result.slope * bins + result.intercept,
                 linestyle=linestyles[n],
                 color="C7",
-                label=f"{label} ({result.slope:.3f} $\pm$ {result.stderr:.3f})",
+                label=rf"{label} ({result.slope:.3f} $\pm$ {result.stderr:.3f})",
             )
 
         ax.plot(bins, bins, "-k")
         ax.set(xlim=(bins[0], bins[-1]), ylim=(bins[0], bins[-1]))
 
     return im
-
-
-if __name__ == "__main__":
-    summary = pd.read_parquet("WCSI_summary_all.parquet")
-    matched_lmi = pd.read_parquet("matched_lmi.parquet")
-
-    main(summary, matched_lmi)

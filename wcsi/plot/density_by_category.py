@@ -1,16 +1,12 @@
-from pathlib import Path
 from string import ascii_lowercase
 
 from cartopy.crs import EqualEarth, PlateCarree
-import huracanpy
 from matplotlib.colors import BoundaryNorm
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import xarray as xr
 
 from wcsi.summary import filters
-
 
 titles = ["Hits", "Misses", "Invests", "False Alarms"]
 
@@ -18,8 +14,12 @@ bounds = np.arange(0, 0.11, 0.01)
 norm = BoundaryNorm(boundaries=bounds, ncolors=256)
 
 
-def main():
-    table = pd.read_parquet("WCSI_summary_all.parquet")
+def main(
+    table,
+    tracks,
+    ibtracs,
+    densities=None,
+):
     table = filters.year(table, 2007)
 
     hits, misses, false_alarms, invests = filters.categories(
@@ -29,20 +29,15 @@ def main():
     track_ids = [np.unique(t.id_era5) for t in [hits, misses, invests, false_alarms]]
     ib_ids = np.unique(misses.id_ibtracs)
 
-    if not Path("density_by_category.nc").exists():
-        tracks = huracanpy.load("ERA5.nc")
+    if densities is None:
         tracks = tracks.isel(record=tracks.nature == "TC")
         densities = get_densities(track_ids, tracks)
 
-        ibtracs = huracanpy.load("IBTrACS.nc")
         ibtracs = ibtracs.hrcn.sel_id(ib_ids)
         ibtracs = ibtracs.isel(record=np.isin(ibtracs.nature, ["TS", "MX", "NR"]))
         d = ibtracs.hrcn.get_density(bin_size=5, method="line")
         densities[1] = d
 
-        densities.to_netcdf("density_by_category.nc")
-    else:
-        densities = xr.open_dataarray("density_by_category.nc")
 
     # Density by four different categories
     fig, axes = plt.subplots(
@@ -79,7 +74,7 @@ def main():
     cbar_ax = fig.add_axes((0.1, 0.05, 0.8, 0.05))
     fig.colorbar(im, cax=cbar_ax, orientation="horizontal", label="Number of tracks")
 
-    plt.savefig("density_by_category.pdf")
+    return fig, densities
 
 
 def get_densities(subsets, tracks):
@@ -90,7 +85,3 @@ def get_densities(subsets, tracks):
         ],
         dim="subset",
     )
-
-
-if __name__ == "__main__":
-    main()
