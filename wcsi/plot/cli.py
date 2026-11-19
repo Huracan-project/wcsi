@@ -10,9 +10,6 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-# Plot commands are batch exporters and must also work on headless servers.
-mpl.use("Agg")
-
 from wcsi.plot import (
     density_by_category,
     density_by_nature_misses,
@@ -165,6 +162,9 @@ def plot_tracks(
     reanalysis_label: str = "era5",
     output: Path = Path("."),
 ):
+    # Plot commands are batch exporters and must also work on headless servers.
+    mpl.use("Agg")
+
     figures = trackplot.main(
         huracanpy.load(str(reanalysis)),
         huracanpy.load(str(ibtracs)),
