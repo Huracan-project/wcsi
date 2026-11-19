@@ -20,139 +20,156 @@ from wcsi.scripts.mslp import mask_duplicates
 app = App(name="wcsi-data", help="Prepare and analyse WCSI paper data.")
 
 
-def load_tracks(filename):
-    """Load a track dataset from any format supported by huracanpy."""
-    return huracanpy.load(str(filename))
+def save_tracks(tracks, filename, *, source=None):
+    """Save tracks, using an atomic replacement when updating the input file."""
+    filename = Path(filename)
+    if source is None or filename.resolve() != Path(source).resolve():
+        huracanpy.save(tracks, str(filename))
+        return
+
+    temporary = filename.with_name(f".{filename.stem}.tmp{filename.suffix}")
+    huracanpy.save(tracks, str(temporary))
+    tracks.close()
+    temporary.replace(filename)
 
 
 @app.command(name="mask-duplicates")
-def mask_duplicates_cli(filename_in: Path, filename_out: Path):
-    tracks = mask_duplicates.main(load_tracks(filename_in))
-    huracanpy.save(tracks, str(filename_out))
+def mask_duplicates_cli(source: Path, output: Path):
+    tracks = mask_duplicates.main(huracanpy.load(str(source)))
+    save_tracks(tracks, output, source=source)
 
 
 @app.command(name="apply-wcsi")
 def apply_wcsi_cli(
-    filename_in: Path,
-    filename_out: Path,
+    source: Path,
+    output: Path,
     *,
-    summary_file: Path,
+    summary: Path,
 ):
-    tracks, summary = apply_wcsi.main(load_tracks(filename_in))
-    huracanpy.save(tracks, str(filename_out))
-    summary.to_parquet(summary_file)
+    tracks, table = apply_wcsi.main(huracanpy.load(str(source)))
+    save_tracks(tracks, output, source=source)
+    table.to_parquet(summary)
 
 
 @app.command(name="ibtracs-subset")
 def ibtracs_subset_cli(
     *,
-    download_file: Path = Path("tmp.csv"),
-    ibtracs_file: Path = Path("IBTrACS.nc"),
-    summary_file: Path = Path("ibtracs_summary.parquet"),
-    superbt_file: Path = Path("superbt.nc"),
+    download: Path = Path("tmp.csv"),
+    ibtracs: Path = Path("IBTrACS.nc"),
+    summary: Path = Path("ibtracs_summary.parquet"),
+    superbt: Path = Path("superbt.nc"),
 ):
-    ibtracs = huracanpy.load(
-        filename=str(download_file),
+    ibtracs_data = huracanpy.load(
+        filename=str(download),
         source="ibtracs",
         ibtracs_subset="ALL",
         usecols=ibtracs_subset.usecols,
     )
-    superbt = huracanpy.load(source="superbt")
-    ibtracs, summary, superbt = ibtracs_subset.main(ibtracs, superbt)
-    ibtracs.hrcn.save(str(ibtracs_file))
-    summary.to_parquet(summary_file)
-    superbt.hrcn.save(str(superbt_file))
+    superbt_data = huracanpy.load(source="superbt")
+    ibtracs_data, table, superbt_data = ibtracs_subset.main(
+        ibtracs_data, superbt_data
+    )
+    ibtracs_data.hrcn.save(str(ibtracs))
+    table.to_parquet(summary)
+    superbt_data.hrcn.save(str(superbt))
 
 
 @app.command(name="combine-summaries")
 def combine_summaries_cli(
     *,
-    data_path: Path = Path("."),
-    output_file: Path | None = None,
+    era5: Path = Path("ERA5.nc"),
+    era5_summary: Path = Path("ERA5.parquet"),
+    jra3q: Path = Path("JRA3Q.nc"),
+    ibtracs: Path = Path("IBTrACS.nc"),
+    ibtracs_summary: Path = Path("ibtracs_summary.parquet"),
+    superbt: Path = Path("superbt.nc"),
+    syclops: Path = Path("SyCLoPS_classified_ERA5_1940_2024_6hr.parquet"),
+    era5_tcident: Path = Path("ERA5_tcident.nc"),
+    era5_nolat_tcident: Path = Path("ERA5_nolat-tcident.nc"),
+    output: Path = Path("WCSI_summary_all.parquet"),
 ):
-    output_file = data_path / "WCSI_summary_all.parquet" if output_file is None else output_file
-    summary = combine_summaries.main(
-        load_tracks(data_path / "ERA5.nc"),
-        load_tracks(data_path / "IBTrACS.nc"),
-        pd.read_parquet(data_path / "ibtracs_summary.parquet"),
-        pd.read_parquet(data_path / "ERA5.parquet"),
-        huracanpy.load(
-            str(data_path / "SyCLoPS_classified_ERA5_1940_2024_6hr.parquet"),
-            rename=dict(tid="track_id"),
-        ),
-        load_tracks(data_path / "JRA3Q.nc"),
-        load_tracks(data_path / "superbt.nc"),
-        load_tracks(data_path / "ERA5_tcident.nc"),
-        load_tracks(data_path / "ERA5_nolat-tcident.nc"),
+    table = combine_summaries.main(
+        huracanpy.load(str(era5)),
+        huracanpy.load(str(ibtracs)),
+        pd.read_parquet(ibtracs_summary),
+        pd.read_parquet(era5_summary),
+        huracanpy.load(str(syclops), rename=dict(tid="track_id")),
+        huracanpy.load(str(jra3q)),
+        huracanpy.load(str(superbt)),
+        huracanpy.load(str(era5_tcident)),
+        huracanpy.load(str(era5_nolat_tcident)),
     )
-    summary.to_parquet(output_file)
+    table.to_parquet(output)
 
 
 @app.command(name="statistics")
 def statistics_cli(
     *,
-    data_path: Path = Path("."),
-    output_path: Path | None = None,
+    summary: Path = Path("WCSI_summary_all.parquet"),
+    ibtracs: Path = Path("IBTrACS.nc"),
+    era5: Path = Path("ERA5.nc"),
+    jra3q: Path = Path("JRA3Q.nc"),
+    syclops: Path = Path("SyCLoPS_classified_ERA5_1940_2024_6hr.parquet"),
+    output: Path = Path("."),
 ):
-    output_path = data_path if output_path is None else output_path
-    output_path.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     outputs = statistics.main(
-        pd.read_parquet(data_path / "WCSI_summary_all.parquet"),
-        load_tracks(data_path / "IBTrACS.nc"),
-        load_tracks(data_path / "ERA5.nc"),
-        load_tracks(data_path / "JRA3Q.nc"),
-        huracanpy.load(
-            str(data_path / "SyCLoPS_classified_ERA5_1940_2024_6hr.parquet"),
-            rename=dict(tid="track_id"),
-        ),
+        pd.read_parquet(summary),
+        huracanpy.load(str(ibtracs)),
+        huracanpy.load(str(era5)),
+        huracanpy.load(str(jra3q)),
+        huracanpy.load(str(syclops), rename=dict(tid="track_id")),
     )
     for filename, table in outputs.items():
-        table.to_csv(output_path / filename)
+        table.to_csv(output / filename)
 
 
 @app.command(name="matched-lmi")
 def matched_lmi_cli(
     *,
-    data_path: Path = Path("."),
-    output_path: Path | None = None,
+    ibtracs: Path = Path("IBTrACS.nc"),
+    superbt: Path = Path("superbt.nc"),
+    era5: Path = Path("ERA5.nc"),
+    jra3q: Path = Path("JRA3Q.nc"),
+    ecmwf: Path = Path("ECMWF-OP-AN_TRACK.nc"),
+    output: Path = Path("."),
 ):
-    output_path = data_path if output_path is None else output_path
-    output_path.mkdir(parents=True, exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     datasets = {
-        "era5": load_tracks(data_path / "ERA5.nc"),
-        "jra3q": load_tracks(data_path / "JRA3Q.nc"),
-        "ecan": load_tracks(data_path / "ECMWF-OP-AN_TRACK.nc"),
+        "era5": huracanpy.load(str(era5)),
+        "jra3q": huracanpy.load(str(jra3q)),
+        "ecan": huracanpy.load(str(ecmwf)),
     }
     matched, matched_superbt = matched_lmi.main(
-        load_tracks(data_path / "IBTrACS.nc"),
+        huracanpy.load(str(ibtracs)),
         datasets,
-        load_tracks(data_path / "superbt.nc"),
+        huracanpy.load(str(superbt)),
     )
-    matched.to_parquet(output_path / "matched_lmi.parquet")
-    matched_superbt.to_parquet(output_path / "matched_lmi_superbt.parquet")
+    matched.to_parquet(output / "matched_lmi.parquet")
+    matched_superbt.to_parquet(output / "matched_lmi_superbt.parquet")
 
 
 @app.command(name="ibtracs-intensifying")
 def ibtracs_intensifying_cli(
     *,
-    summary_file: Path,
-    tracks_file: Path,
-    output_file: Path = Path("ibtracs_intensifying.csv"),
-    plot_file: Path = Path("ibtracs_intensifying_sankey.pdf"),
-    plot_file_2007: Path = Path("ibtracs_intensifying_sankey_2007-2024.pdf"),
-    flowchart_file: Path = Path("ibtracs_intensifying_flowchart.pdf"),
+    summary: Path,
+    tracks: Path,
+    output: Path = Path("ibtracs_intensifying.csv"),
+    plot: Path = Path("ibtracs_intensifying_sankey.pdf"),
+    plot_2007: Path = Path("ibtracs_intensifying_sankey_2007-2024.pdf"),
+    flowchart: Path = Path("ibtracs_intensifying_flowchart.pdf"),
     saved_summary: Path | None = None,
 ):
-    summary = pd.read_parquet(summary_file)
-    tracks = load_tracks(tracks_file)
+    summary_data = pd.read_parquet(summary)
+    tracks_data = huracanpy.load(str(tracks))
     saved = pd.read_csv(saved_summary) if saved_summary is not None else None
     comparison, sankey, sankey_2007, flowchart = ibtracs_intensifying.main(
-        summary, tracks, saved
+        summary_data, tracks_data, saved
     )
-    comparison.to_csv(output_file, index=False)
-    sankey.savefig(plot_file, bbox_inches="tight", dpi=300)
-    sankey_2007.savefig(plot_file_2007, bbox_inches="tight", dpi=300)
-    flowchart.savefig(flowchart_file, bbox_inches="tight", dpi=300)
+    comparison.to_csv(output, index=False)
+    sankey.savefig(plot, bbox_inches="tight", dpi=300)
+    sankey_2007.savefig(plot_2007, bbox_inches="tight", dpi=300)
+    flowchart.savefig(flowchart, bbox_inches="tight", dpi=300)
 
 
 if __name__ == "__main__":
