@@ -33,6 +33,10 @@ def nature(
     - ``"MV"`` - Mid-level vortex
     - ``"Ot"`` - Other
 
+    If vorticity and a vorticity threshold are supplied
+
+    - ``"Wk"`` - Weak
+
     If ``et=True``
 
     - ``"ET"`` - Extratropical transition
@@ -105,7 +109,7 @@ def nature(
     nat[vortex] = "Vo"
 
     if vorticity is not None and vort_threshold is not None:
-        nat[vorticity < vort_threshold] = "Wk"
+        nat[(nat == "") & (vorticity < vort_threshold)] = "Wk"
 
     # WCSI label as tropical cyclone
     # Any gaps less that min_count fill in as TC also
