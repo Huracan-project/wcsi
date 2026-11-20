@@ -35,6 +35,8 @@ def match_lmi(ibtracs, datasets):
                 ["ibtracs", dataset],
                 max_dist=444,
             )
+            .sort_values(["id_ibtracs", "dist"])
+            .drop_duplicates("id_ibtracs")
         )
 
     left = matched_lmi[0]
