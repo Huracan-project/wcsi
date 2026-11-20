@@ -10,8 +10,8 @@ import xarray as xr
 
 from wcsi.summary import filters
 
-titles = ["Baroclinic", "Trough", "Mid-Level", "Other", "Vortex", "No Match"]
-natures = ["BC", "Tr", "MV", "Ot", "Vo"]
+titles = ["Vortex", "Weak", "Baroclinic", "Trough", "Mid-Level", "Other"]
+natures = ["Vo", "Wk", "BC", "Tr", "MV", "Ot"]
 
 bounds = [0, 1, 2, 5, 10, 20, 30, 40, 41]
 norm = BoundaryNorm(boundaries=bounds, ncolors=256)
@@ -48,15 +48,23 @@ def main(
             )
             * 1e-3
         )
-        merged = merged[merged.dist <= 444]
+        merged = (
+            merged[merged.dist <= 444]
+            .sort_values(["track_id_x", "time", "dist"])
+            .drop_duplicates(["track_id_x", "time"])
+        )
 
         densities = []
         for nature in natures:
             df = merged[merged.nature == nature]
-            densities.append(huracanpy.calc.density(df.lon_x, df.lat_x))
+            densities.append(
+                huracanpy.calc.density(
+                    df.lon_x, df.lat_x, bin_size=5, lon_range=(-180, 180)
+                )
+            )
 
         ibtracs = ibtracs.hrcn.sel_id(misses[misses.id_era5 == -1].id_ibtracs)
-        densities.append(ibtracs.hrcn.get_density(bin_size=5))
+        densities.append(ibtracs.hrcn.get_density(bin_size=5, lon_range=(-180, 180)))
 
         densities = xr.concat(densities, dim="subset")
 
