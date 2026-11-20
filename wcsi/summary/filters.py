@@ -114,6 +114,9 @@ def categories(
     preserve the source index and may contain multiple rows for the same observed
     cyclone when the input contains multiple candidate matches.
     """
+    if label != "era5":
+        table = table.assign(**{subset: table[f"id_{label}"] != -1})
+
     hits = table[(table.id_ibtracs != "") & table[subset]]
 
     misses = table[
@@ -121,7 +124,9 @@ def categories(
     ]
 
     false_alarms = table[
-        (table.id_ibtracs == "") & table[subset] & ~np.isin(table.id_era5, hits.id_era5)
+        (table.id_ibtracs == "")
+        & table[subset]
+        & ~np.isin(table[f"id_{label}"], hits[f"id_{label}"])
     ]
 
     if invests:
