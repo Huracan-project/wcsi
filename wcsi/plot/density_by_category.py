@@ -26,7 +26,7 @@ def main(
         table, "WCSI", invests=True
     )
 
-    track_ids = [np.unique(t.id_era5) for t in [hits, misses, invests, false_alarms]]
+    track_ids = [np.unique(t.id_era5) for t in [hits, invests, false_alarms]]
     ib_ids = np.unique(misses.id_ibtracs)
 
     if densities is None:
@@ -34,9 +34,14 @@ def main(
         densities = get_densities(track_ids, tracks)
 
         ibtracs = ibtracs.hrcn.sel_id(ib_ids)
-        ibtracs = ibtracs.isel(record=np.isin(ibtracs.nature, ["TS", "MX", "NR"]))
+        ibtracs = ibtracs.isel(record=np.isin(ibtracs.nature, ["TS", "MX", "NR", "DS"]))
         d = ibtracs.hrcn.get_density(bin_size=5, method="line")
-        densities[1] = d
+
+        densities = xr.concat(
+            [densities[0], d, densities[1], densities[2]], dim="subset"
+        )
+
+    track_ids.insert(1, ib_ids)
 
 
     # Density by four different categories
