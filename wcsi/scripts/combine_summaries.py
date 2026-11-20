@@ -12,7 +12,7 @@ columns = {
     "id_era5": (int, -1),
     "id_syclops": (int, -1),
     "id_jra3q": (int, -1),
-    "H2017-nolat": (bool, False),
+    "H2017_nolat": (bool, False),
     "H2017": (bool, False),
     "WCS": (bool, False),
     "WCSI": (bool, False),
@@ -42,7 +42,7 @@ def main(
         columns=dict(is_tc="WCSI", track_id="id_era5")
     )
 
-    # Add H2017 and H2017-nolat
+    # Add H2017 and H2017_nolat
     summary = combine_filters(
         summary, tracks_era5, tracks_tcident, tracks_nolat_tcident
     )
@@ -53,6 +53,7 @@ def main(
     summary = summary.merge(ibtracs_summary, on="id_ibtracs", how="outer")
 
     # Drop unused ERA5 tracks (not TC by any method or matched with IBTrACS)
+    summary = summary[(summary.id_ibtracs != "") | (summary.id_era5 != -1)]
     tracks_era5 = tracks_era5.hrcn.sel_id(
         summary.loc[
             summary.H2017_nolat | summary.WCS | (summary.id_ibtracs != ""), "id_era5"
@@ -93,7 +94,7 @@ def combine_filters(summary, tracks, tracks_tcident, tracks_nolat_tcident):
     tracks_nolat_tcident = load_genesis_points(tracks_nolat_tcident)
 
     for name, points in [
-        ("H2017-nolat", tracks_nolat_tcident),
+        ("H2017_nolat", tracks_nolat_tcident),
         ("H2017", tracks_tcident),
     ]:
         matches = huracanpy.assess.match([tracks, points], ["all", name], max_dist=0)

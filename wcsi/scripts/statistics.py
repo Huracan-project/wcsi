@@ -75,7 +75,7 @@ def _main(
     summary,
     start_year,
     invests=False,
-    subsets=("all", "H2017-nolat", "H2017", "WCS", "WCSI"),
+    subsets=("all", "H2017_nolat", "H2017", "WCS", "WCSI"),
 ):
     summary = filters.year(summary, start_year)
 

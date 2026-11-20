@@ -13,12 +13,14 @@ def nature(
     vtu: NDArray[np.floating],
     vortex: NDArray[np.bool],
     wcsi: NDArray[np.bool],
+    vorticity: NDArray[np.floating] | None = None,
     *,
     b_threshold: float = 15,
     vtl_threshold: float = 0,
     vtu_threshold: float = 0,
     filter_size: int | None = 5,
     min_count: int = 4,
+    vort_threshold=None,
     et: bool = False,
     smooth: bool = False,
 ) -> NDArray[np.str_]:
@@ -73,16 +75,6 @@ def nature(
     -------
 
     """
-    nat = np.zeros(len(wcsi), dtype="U2")
-
-    # No closed MSLP - vortex
-    nat[vortex] = "Vo"
-
-    # WCSI label as tropical cyclone
-    # Any gaps less that min_count fill in as TC also
-    wcsi, start_wcsi, end_wcsi = smooth_excursions(track_id, wcsi, min_count=min_count)
-    nat[wcsi] = "TC"
-
     # Other CPS categories
     # Apply filtering
     if filter_size is not None and filter_size > 1:
@@ -102,6 +94,23 @@ def nature(
             vtu = uniform_filter1d(
                 track_id, vtu, size=filter_size, idx=idx, inverse=inverse
             )
+        if vorticity is not None and vort_threshold is not None:
+            vorticity = uniform_filter1d(
+                track_id, vorticity, size=filter_size, idx=idx, inverse=inverse
+            )
+
+    nat = np.zeros(len(wcsi), dtype="U2")
+
+    # No closed MSLP - vortex
+    nat[vortex] = "Vo"
+
+    if vorticity is not None and vort_threshold is not None:
+        nat[vorticity < vort_threshold] = "Wk"
+
+    # WCSI label as tropical cyclone
+    # Any gaps less that min_count fill in as TC also
+    wcsi, start_wcsi, end_wcsi = smooth_excursions(track_id, wcsi, min_count=min_count)
+    nat[wcsi] = "TC"
 
     symmetric = b <= b_threshold
     warm_core = vtl > vtl_threshold

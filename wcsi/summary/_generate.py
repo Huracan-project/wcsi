@@ -65,7 +65,7 @@ def generate(
     """
     track_ids, start_idx = np.unique(track_id, return_index=True)
 
-    end_idx = np.concat([start_idx[1:] + 1, [len(track_id) - 1]])
+    end_idx = np.concat([start_idx[1:] - 1, [len(track_id) - 1]])
 
     wcsi_track_ids = np.unique(track_id[wcsi])
 
