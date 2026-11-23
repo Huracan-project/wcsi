@@ -10,14 +10,14 @@ DATA_DIR := $(PAPER_DIR)/data
 FIGURE_DIR := $(PAPER_DIR)/figures
 
 # Raw track files.
-ERA5 ?=
-JRA3Q ?=
+ERA5 ?= ${DATA_DIR}/ERA5.nc
+JRA3Q ?= ${DATA_DIR}/JRA3Q.nc
 
 # Additional inputs required by combine_summaries and matched_lmi.
-ERA5_TCIDENT ?=
-ERA5_NOLAT_TCIDENT ?=
-SYCLOPS ?=
-ECMWF ?=
+ERA5_TCIDENT ?= ${DATA_DIR}/ERA5_tcident.nc
+ERA5_NOLAT_TCIDENT ?= ${DATA_DIR}/ERA5_nolat-tcident.nc
+SYCLOPS ?= ${DATA_DIR}/SyCLoPS_classified_ERA5_1940_2024_6hr.parquet
+ECMWF ?= ${DATA_DIR}/ecmwf-analysis_alt-hart_nature.nc
 
 ERA5_PREPARED := $(DATA_DIR)/.ERA5_prepared
 ERA5_SUMMARY := $(DATA_DIR)/ERA5.parquet
@@ -140,6 +140,7 @@ $(INTENSIFYING) $(SANKEY_FIGURES) &: $(COMBINED_SUMMARY) $(IBTRACS_NC) \
 
 $(FIGURE_DIR)/density_by_category.pdf $(DATA_DIR)/density_by_category.nc &: \
 	$(COMBINED_SUMMARY) $(ERA5_PREPARED) $(IBTRACS_NC) | $(FIGURE_DIR)
+	rm "$(DATA_DIR)/density_by_category.nc"
 	wcsi-plot density-by-category \
 		--summary "$(COMBINED_SUMMARY)" \
 		--tracks "$(ERA5)" \
@@ -149,6 +150,7 @@ $(FIGURE_DIR)/density_by_category.pdf $(DATA_DIR)/density_by_category.nc &: \
 
 $(FIGURE_DIR)/density_by_nature.pdf $(DATA_DIR)/density_by_nature.nc &: \
 	$(COMBINED_SUMMARY) $(ERA5_PREPARED) $(IBTRACS_NC) | $(FIGURE_DIR)
+	rm "$(DATA_DIR)/density_by_nature.nc"
 	wcsi-plot density-by-nature-misses \
 		--summary "$(COMBINED_SUMMARY)" \
 		--tracks "$(ERA5)" \
