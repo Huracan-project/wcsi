@@ -163,13 +163,13 @@ def ibtracs_intensifying_cli(
     summary_data = pd.read_parquet(summary)
     tracks_data = huracanpy.load(str(tracks))
     saved = pd.read_csv(saved_summary) if saved_summary is not None else None
-    comparison, sankey, sankey_2007, flowchart = ibtracs_intensifying.main(
+    comparison, sankey, sankey_2007, flow = ibtracs_intensifying.main(
         summary_data, tracks_data, saved
     )
     comparison.to_csv(output, index=False)
     sankey.savefig(plot, bbox_inches="tight", dpi=300)
     sankey_2007.savefig(plot_2007, bbox_inches="tight", dpi=300)
-    flowchart.savefig(flowchart, bbox_inches="tight", dpi=300)
+    flow.savefig(flowchart, bbox_inches="tight", dpi=300)
 
 
 if __name__ == "__main__":
