@@ -1,6 +1,7 @@
 from datetime import timedelta
 from itertools import groupby
 from cartopy.crs import EqualEarth, Geodetic, PlateCarree
+import huracanpy
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -47,6 +48,7 @@ natures = dict(
         TC=("Tropical", COLORS[6]),
         Tr=("Trough", COLORS[3]),
         Ot=("Other", COLORS[7]),
+        Wk=("Weak", COLORS[1]),
         BC=("Baroclinic", COLORS[2]),
         MV=("Mid-level", COLORS[4]),
         Vo=("Vortex", COLORS[0]),
@@ -343,19 +345,20 @@ def create_figure(basin, tmin, tmax, extents):
 def mapplot(ax, track, linewidth, color_mapping, ax_legend=None, **kwargs):
     track.hrcn.plot_fancyline(colors="w", ax=ax, linewidths=linewidth + 1)
 
-    idx = 0
+    colors = []
     for nat_, npoints in [
         (a[0], sum([1 for _ in a[1]])) for a in groupby(track.nature.values)
     ]:
-        track.isel(
-            record=slice(idx, min(idx + npoints + 1, len(track.time)))
-        ).hrcn.plot_fancyline(
-            colors=color_mapping[nat_][1],
-            ax=ax,
-            linewidths=linewidth,
-            alphas=1,
-        )
-        idx += npoints
+        colors.append([color_mapping[nat_][1]] * npoints)
+
+    huracanpy.plot.fancyline(
+        track.lon,
+        track.lat,
+        colors=np.concat(colors),
+        ax=ax,
+        linewidths=linewidth,
+        alphas=1,
+    )
 
     if ax_legend is not None:
         for label in color_mapping:
@@ -451,6 +454,11 @@ def main(
     superbt.nature[superbt.nature == "PT"] = "EX"
     superbt.nature[superbt.nature == "TW"] = "WV"
 
+    ibtracs.wind.attrs["units"] = "kts"
+    ibtracs = ibtracs.assign(
+        wind=ibtracs.wind.metpy.convert_units("m s-1").metpy.dequantify()
+    )
+
     if reanalysis_label != "era5":
         table["WCSI"] = table[f"id_{reanalysis_label}"] != -1
 
@@ -500,35 +508,6 @@ def _main(tracks, ibtracs, superbt, table, reanalysis_label):
     ax["A"].set_title("Hurricane Earl 1986")
     yield "earl_1986.pdf", fig
 
-    if reanalysis_label == "era5":
-        # Invest
-        table_ = table[table[f"id_superbt_{reanalysis_label}"] == "b8l.2013"]
-        track = tracks.hrcn.sel_id(table_[f"id_{reanalysis_label}"])
-        ib = superbt.hrcn.sel_id(table_[f"id_superbt_{reanalysis_label}"])
-        fig, ax = track_overview(
-            track,
-            ib,
-            dataset_label=reanalysis_label.upper(),
-            obs_label="SuperBT",
-            obs_legend_ncol=1,
-            extents=extents_paper,
-        )
-        ax["A"].set_title("Invest b8l 2013")
-        yield "invest_b8l_2013.pdf", fig
-
-        # False positives
-        table_ = table[np.isin(table.id_era5, [67491, 67214, 195394])]
-        titles = [
-            "Monsoon Low",
-            "Polar Low",
-            "Weak Tropical Storm",
-        ]
-        for m, (n, row) in enumerate(tqdm(table_.iterrows())):
-            track = tracks.hrcn.sel_id(row.id_era5)
-            fig, ax = track_overview(track, extents=extents_paper)
-            ax["A"].set_title(f"False Positive {titles[m]} ({row.storm_start.year})")
-            yield f"false-positive_{row.id_era5}_{row.storm_start.year}.pdf", fig
-
     natures["ibtracs"] = natures_ibtracs
     natures["superbt"] = natures_superbt
 
@@ -548,6 +527,10 @@ def plot_all(tracks, ibtracs, superbt, table, reanalysis_label):
         yield f"hit/hit_{row.id_ibtracs}_{track_id}.png", fig
 
     for n, row in tqdm(misses.iterrows(), total=len(misses)):
+        if row.ibtracs_points_6h == 0:
+            print(row)
+            continue
+
         track_id = row[f"id_{reanalysis_label}"]
         track_id_for_name = "" if track_id == -1 else track_id
 
