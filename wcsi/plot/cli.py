@@ -33,42 +33,20 @@ def save_figure(figure, output):
 @app.command(name="density-by-category")
 def plot_density_by_category(
     *,
-    summary: Path = Path("WCSI_summary_all.parquet"),
-    tracks: Path = Path("ERA5.nc"),
-    ibtracs: Path = Path("IBTrACS.nc"),
-    cache: Path = Path("density_by_category.nc"),
+    densities: Path = Path("density_by_category.nc"),
     output: Path = Path("density_by_category.pdf"),
 ):
-    densities = xr.open_dataarray(cache) if cache.exists() else None
-    figure, densities = density_by_category.main(
-        pd.read_parquet(summary),
-        huracanpy.load(str(tracks)),
-        huracanpy.load(str(ibtracs)),
-        densities,
-    )
-    if not cache.exists():
-        densities.to_netcdf(cache)
+    figure = density_by_category.main(xr.open_dataset(densities))
     save_figure(figure, output)
 
 
-@app.command(name="density-by-nature-misses")
+@app.command(name="density-by-nature")
 def plot_density_by_nature_misses(
     *,
-    summary: Path = Path("WCSI_summary_all.parquet"),
-    tracks: Path = Path("ERA5.nc"),
-    ibtracs: Path = Path("IBTrACS.nc"),
-    cache: Path = Path("density_by_nature.nc"),
+    densities: Path = Path("density_by_nature.nc"),
     output: Path = Path("density_by_nature.pdf"),
 ):
-    densities = xr.open_dataarray(cache) if cache.exists() else None
-    figure, densities = density_by_nature_misses.main(
-        pd.read_parquet(summary),
-        huracanpy.load(str(tracks)),
-        huracanpy.load(str(ibtracs)),
-        densities,
-    )
-    if not cache.exists():
-        densities.to_netcdf(cache)
+    figure = density_by_nature_misses.main(xr.open_dataarray(densities))
     save_figure(figure, output)
 
 
@@ -175,8 +153,7 @@ def plot_tracks(
     for relative_path, figure in figures:
         filename = output / relative_path
         filename.parent.mkdir(parents=True, exist_ok=True)
-        if not filename.exists():
-            figure.savefig(filename)
+        figure.savefig(filename)
         plt.close(figure)
 
 

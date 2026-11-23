@@ -31,6 +31,8 @@ COMBINED_SUMMARY := $(DATA_DIR)/WCSI_summary_all.parquet
 MATCHED_LMI := $(DATA_DIR)/matched_lmi.parquet
 MATCHED_LMI_SUPERBT := $(DATA_DIR)/matched_lmi_superbt.parquet
 INTENSIFYING := $(DATA_DIR)/ibtracs_intensifying.csv
+DENSITY_BY_CATEGORY := $(DATA_DIR)/density_by_category.nc
+DENSITY_BY_NATURE := $(DATA_DIR)/density_by_nature.nc
 
 BASINS := NA WP EP NI SI SP
 SCORE_FILES := \
@@ -61,7 +63,8 @@ STATIC_FIGURES := \
 all: figures
 
 data: $(COMBINED_SUMMARY) $(SCORE_FILES) $(MATCHED_LMI) \
-	$(MATCHED_LMI_SUPERBT) $(INTENSIFYING)
+	$(MATCHED_LMI_SUPERBT) $(INTENSIFYING) $(DENSITY_BY_CATEGORY) \
+	$(DENSITY_BY_NATURE)
 
 figures: $(STATIC_FIGURES) trackplots
 
@@ -138,25 +141,29 @@ $(INTENSIFYING) $(SANKEY_FIGURES) &: $(COMBINED_SUMMARY) $(IBTRACS_NC) \
 		--plot-2007 "$(FIGURE_DIR)/ibtracs_intensifying_sankey_2007-2024.pdf" \
 		--flowchart "$(FIGURE_DIR)/ibtracs_intensifying_flowchart.pdf"
 
-$(FIGURE_DIR)/density_by_category.pdf $(DATA_DIR)/density_by_category.nc &: \
-	$(COMBINED_SUMMARY) $(ERA5_PREPARED) $(IBTRACS_NC) | $(FIGURE_DIR)
-	rm "$(DATA_DIR)/density_by_category.nc"
-	wcsi-plot density-by-category \
+$(DENSITY_BY_CATEGORY): $(COMBINED_SUMMARY) $(ERA5_PREPARED) \
+	$(IBTRACS_NC) | $(DATA_DIR)
+	wcsi-data density-by-category \
 		--summary "$(COMBINED_SUMMARY)" \
 		--tracks "$(ERA5)" \
 		--ibtracs "$(IBTRACS_NC)" \
-		--cache "$(DATA_DIR)/density_by_category.nc" \
-		--output "$(FIGURE_DIR)/density_by_category.pdf"
+		--output "$@"
 
-$(FIGURE_DIR)/density_by_nature.pdf $(DATA_DIR)/density_by_nature.nc &: \
-	$(COMBINED_SUMMARY) $(ERA5_PREPARED) $(IBTRACS_NC) | $(FIGURE_DIR)
-	rm "$(DATA_DIR)/density_by_nature.nc"
-	wcsi-plot density-by-nature-misses \
+$(DENSITY_BY_NATURE): $(COMBINED_SUMMARY) $(ERA5_PREPARED) \
+	$(IBTRACS_NC) | $(DATA_DIR)
+	wcsi-data density-by-nature \
 		--summary "$(COMBINED_SUMMARY)" \
 		--tracks "$(ERA5)" \
 		--ibtracs "$(IBTRACS_NC)" \
-		--cache "$(DATA_DIR)/density_by_nature.nc" \
-		--output "$(FIGURE_DIR)/density_by_nature.pdf"
+		--output "$@"
+
+$(FIGURE_DIR)/density_by_category.pdf: $(DENSITY_BY_CATEGORY) \
+	| $(FIGURE_DIR)
+	wcsi-plot density-by-category --densities "$<" --output "$@"
+
+$(FIGURE_DIR)/density_by_nature.pdf: $(DENSITY_BY_NATURE) \
+	| $(FIGURE_DIR)
+	wcsi-plot density-by-nature --densities "$<" --output "$@"
 
 $(FIGURE_DIR)/era5_vs_jra3q.pdf: $(COMBINED_SUMMARY) $(MATCHED_LMI) \
 	$(INTENSIFYING) | $(FIGURE_DIR)

@@ -9,6 +9,8 @@ import pandas as pd
 from wcsi.scripts import (
     apply_wcsi,
     combine_summaries,
+    density_by_category,
+    density_by_nature_misses,
     ibtracs_intensifying,
     ibtracs_subset,
     matched_lmi,
@@ -31,6 +33,38 @@ def save_tracks(tracks, filename, *, source=None):
     huracanpy.save(tracks, str(temporary))
     tracks.close()
     temporary.replace(filename)
+
+
+@app.command(name="density-by-category")
+def density_by_category_cli(
+    *,
+    summary: Path = Path("WCSI_summary_all.parquet"),
+    tracks: Path = Path("ERA5.nc"),
+    ibtracs: Path = Path("IBTrACS.nc"),
+    output: Path = Path("density_by_category.nc"),
+):
+    densities = density_by_category.main(
+        pd.read_parquet(summary),
+        huracanpy.load(str(tracks)),
+        huracanpy.load(str(ibtracs)),
+    )
+    densities.to_netcdf(output)
+
+
+@app.command(name="density-by-nature")
+def density_by_nature_misses_cli(
+    *,
+    summary: Path = Path("WCSI_summary_all.parquet"),
+    tracks: Path = Path("ERA5.nc"),
+    ibtracs: Path = Path("IBTrACS.nc"),
+    output: Path = Path("density_by_nature.nc"),
+):
+    densities = density_by_nature_misses.main(
+        pd.read_parquet(summary),
+        huracanpy.load(str(tracks)),
+        huracanpy.load(str(ibtracs)),
+    )
+    densities.to_netcdf(output)
 
 
 @app.command(name="mask-duplicates")
