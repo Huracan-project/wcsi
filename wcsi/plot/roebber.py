@@ -20,10 +20,6 @@ colors = COLORS[2:]
 def main(
     scores,
 ):
-    # fig, axes = plt.subplots(
-    #     4, 2, figsize=(8, 11), sharex="row", sharey="row", height_ratios=[1, 1, 1, 0.5]
-    # )
-    # fig.subplots_adjust(hspace=0.25)
     fig, axes = plt.subplot_mosaic(
         """
         lll
@@ -91,8 +87,7 @@ def main(
         ax.set_title(basin)
 
     for group, xlim, ylim, xticks, yticks in [
-        ([1, 2, 3], (0.5, 1), (0.5, 1), 0.1, 0.1),
-        ([4, 5], (0.4, 1), (0.4, 1), 0.2, 0.2),
+        ([1, 2, 3, 4, 5], (0.4, 1), (0.4, 1), 0.2, 0.2),
         ([6, 7], (0.2, 1), (0.7, 1), 0.2, 0.1),
     ]:
         xticks = np.arange(xlim[0], xlim[1] + 0.01, xticks)
