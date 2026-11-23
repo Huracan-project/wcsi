@@ -20,21 +20,26 @@ def main(summary, ibtracs, era5, jra3q, syclops):
     stats = _main(summary, start_year=2007, invests=True)
     outputs["WCSI_scores_invests_2007-2024.csv"] = stats
 
-    era5_basin = era5.hrcn.get_basin(convention="ibtracs").values
+    era5 = era5.hrcn.sel_id(summary.id_era5.unique())
+    era5_basin = era5.basin.values
     era5_track_id = era5.track_id.values
+    era5.close()
     del era5
 
-    jra3q_basin = jra3q.hrcn.get_basin(convention="ibtracs").values
+    jra3q = jra3q.hrcn.sel_id(summary.id_jra3q.unique())
+    jra3q_basin = jra3q.basin.values
     jra3q_track_id = jra3q.track_id.values
+    jra3q.close()
     del jra3q
 
     syclops = syclops.hrcn.sel_id(np.unique(summary.id_syclops))
     syclops_basin = syclops.hrcn.get_basin(convention="ibtracs").values
     syclops_track_id = syclops.track_id.values
+    syclops.close()
     del syclops
 
     for basin in ["NA", "WP", "EP", "NI", "SI", "SP"]:
-        print(basin)
+        print("\n", basin)
         ibtracs_ids = np.unique(ibtracs.track_id[ibtracs.basin == basin])
         era5_ids = np.unique(era5_track_id[era5_basin == basin])
         jra3q_ids = np.unique(jra3q_track_id[jra3q_basin == basin])
@@ -84,6 +89,7 @@ def _main(
     total = summary[summary.id_ibtracs != ""].id_ibtracs.nunique()
 
     stats = []
+    print(start_year)
     for name in tracks:
         print(name)
         table = summary[(summary.id_ibtracs != "") | (summary[f"id_{name}"] != -1)]
@@ -103,6 +109,8 @@ def _main(
             row = get_stats(table, total, name, invests=invests)
             row["subset"] = name
             stats.append(row)
+
+    print()
 
     return pd.DataFrame(stats)
 
