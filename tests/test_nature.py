@@ -51,3 +51,32 @@ def test_nature():
     )
 
     assert (nat == "TC").all()
+
+
+def test_nature_multiple_tracks_matches_tracks_run_separately():
+    track_id = np.array([0] * 4 + [1] * 4)
+    wcs = np.array([False, False, False, True, True, False, False, False])
+    inputs = dict(
+        b=np.where(wcs, 0.0, 20.0),
+        vtl=np.ones(8),
+        vtu=np.ones(8),
+        vortex=np.zeros(8, dtype=bool),
+        wcsi=np.array([False, False, False, False, False, False, False, True]),
+    )
+
+    combined = nature(track_id, filter_size=None, **inputs)
+    separate = np.concat(
+        [
+            nature(
+                track_id[track_id == identifier],
+                filter_size=None,
+                **{
+                    name: values[track_id == identifier]
+                    for name, values in inputs.items()
+                },
+            )
+            for identifier in np.unique(track_id)
+        ]
+    )
+
+    np.testing.assert_array_equal(combined, separate)

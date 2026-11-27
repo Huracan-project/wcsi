@@ -161,15 +161,17 @@ def smooth_excursions(track_id, criteria, *, min_count, starts=None, ends=None):
     # +1 to start_tc index because we want the index of the first TC point not the index
     # of the last non-TC point
     # Where do cyclones start/end being TC and start/end being WCS but not TC
+    same_track = track_id[:-1] == track_id[1:]
+
     if starts is None:
-        starts = np.where(~criteria[:-1] & criteria[1:])[0] + 1
+        starts = np.where(criteria[1:] & (~criteria[:-1] | ~same_track))[0] + 1
 
         # First point is a TC point and is missed
         if criteria[0]:
             starts = np.concat([[0], starts])
 
     if ends is None:
-        ends = np.where(criteria[:-1] & ~criteria[1:])[0]
+        ends = np.where(criteria[:-1] & (~criteria[1:] | ~same_track))[0]
 
         # Last point is a TC point, so end point is missed
         if criteria[-1]:
