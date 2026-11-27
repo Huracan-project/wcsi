@@ -7,5 +7,6 @@ hidden:
 ---
 user_guide/index
 reference_guide/index
+changelog
 ```
 
