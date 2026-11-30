@@ -15,6 +15,7 @@ from wcsi.plot import (
     density_by_nature_misses,
     era5_vs_jra3q,
     era5_vs_jra3q_structure,
+    ibtracs_intensifying,
     max_intensity_by_category,
     roebber,
     trackplot,
@@ -28,6 +29,21 @@ def save_figure(figure, output):
     """Save and close a figure produced by a plotting library function."""
     figure.savefig(output)
     plt.close(figure)
+
+
+@app.command(name="ibtracs-intensifying")
+def plot_ibtracs_intensifying(
+    *,
+    summary: Path = Path("ibtracs_intensifying.csv"),
+    output: Path = Path("ibtracs_intensifying_sankey.pdf"),
+    output_2007: Path = Path("ibtracs_intensifying_sankey_2007-2024.pdf"),
+):
+    figures = ibtracs_intensifying.main(pd.read_csv(summary))
+    for figure, filename in zip(
+        figures, (output, output_2007), strict=True
+    ):
+        figure.savefig(filename, bbox_inches="tight", dpi=300)
+        plt.close(figure)
 
 
 @app.command(name="density-by-category")

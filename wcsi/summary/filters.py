@@ -45,8 +45,9 @@ def year(
     table = table.drop(early_ibtracs[early_ibtracs].index)
 
     # For rows without IBTrACS, take the start of ERA5 track
-    early_era5 = table[table.id_ibtracs == ""].storm_start.dt.year < start_year
-    table = table.drop(early_era5[early_era5].index)
+    if (table.id_ibtracs == "").any():
+        early_era5 = table[table.id_ibtracs == ""].storm_start.dt.year < start_year
+        table = table.drop(early_era5[early_era5].index)
 
     if end_year is not None:
         late_ibtracs = (
@@ -56,8 +57,9 @@ def year(
         table = table.drop(late_ibtracs[late_ibtracs].index)
 
         # For rows without IBTrACS, take the start of ERA5 track
-        late_era5 = table[table.id_ibtracs == ""].storm_start.dt.year > end_year
-        table = table.drop(late_era5[early_era5].index)
+        if (table.id_ibtracs == "").any():
+            late_era5 = table[table.id_ibtracs == ""].storm_start.dt.year > end_year
+            table = table.drop(late_era5[late_era5].index)
 
     return table
 

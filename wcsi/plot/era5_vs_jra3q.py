@@ -367,14 +367,14 @@ def rolling_window_stats(
         statistic_with_errors(
             ibtracs_pod,
             "POD",
-            summary_[summary_.istc_ts].id_ibtracs.nunique(),
+            summary_[summary_.istc].id_ibtracs.nunique(),
             total,
         )
         statistic_with_errors(
             ibtracs_pod,
             "POD_lenient",
-            summary_[summary_.istc_flat].id_ibtracs.nunique(),
-            total - summary_[~summary_.nature_wind_sufficient].id_ibtracs.nunique(),
+            summary_[summary_.istclike_flat].id_ibtracs.nunique(),
+            total - summary_[summary_.nature_wind_run_npoints < 4].id_ibtracs.nunique(),
         )
         stats["ibtracs"].append(ibtracs_pod)
 

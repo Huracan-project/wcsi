@@ -46,8 +46,7 @@ SCORE_FILES := \
 
 SANKEY_FIGURES := \
 	$(FIGURE_DIR)/ibtracs_intensifying_sankey.pdf \
-	$(FIGURE_DIR)/ibtracs_intensifying_sankey_2007-2024.pdf \
-	$(FIGURE_DIR)/ibtracs_intensifying_flowchart.pdf
+	$(FIGURE_DIR)/ibtracs_intensifying_sankey_2007-2024.pdf
 
 STATIC_FIGURES := \
 	$(FIGURE_DIR)/density_by_category.pdf \
@@ -131,15 +130,17 @@ $(MATCHED_LMI) $(MATCHED_LMI_SUPERBT) &: $(IBTRACS_NC) $(SUPERBT_NC) \
 		--ecmwf "$(ECMWF)" \
 		--output "$(DATA_DIR)"
 
-$(INTENSIFYING) $(SANKEY_FIGURES) &: $(COMBINED_SUMMARY) $(IBTRACS_NC) \
-	| $(FIGURE_DIR)
+$(INTENSIFYING): $(COMBINED_SUMMARY) $(IBTRACS_NC) | $(DATA_DIR)
 	wcsi-data ibtracs-intensifying \
 		--summary "$(COMBINED_SUMMARY)" \
 		--tracks "$(IBTRACS_NC)" \
-		--output "$(INTENSIFYING)" \
-		--plot "$(FIGURE_DIR)/ibtracs_intensifying_sankey.pdf" \
-		--plot-2007 "$(FIGURE_DIR)/ibtracs_intensifying_sankey_2007-2024.pdf" \
-		--flowchart "$(FIGURE_DIR)/ibtracs_intensifying_flowchart.pdf"
+		--output "$@"
+
+$(SANKEY_FIGURES) &: $(INTENSIFYING) | $(FIGURE_DIR)
+	wcsi-plot ibtracs-intensifying \
+		--summary "$(INTENSIFYING)" \
+		--output "$(FIGURE_DIR)/ibtracs_intensifying_sankey.pdf" \
+		--output-2007 "$(FIGURE_DIR)/ibtracs_intensifying_sankey_2007-2024.pdf"
 
 $(DENSITY_BY_CATEGORY): $(COMBINED_SUMMARY) $(ERA5_PREPARED) \
 	$(IBTRACS_NC) | $(DATA_DIR)
