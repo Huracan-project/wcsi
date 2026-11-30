@@ -5,14 +5,15 @@ import numpy as np
 from wcsi import wcsi
 from wcsi.summary import filters
 
-bounds = np.array([0, 1, 2, 5, 10, 20, 40, 60, 80])
+bounds = np.array([1, 2, 5, 10, 20, 40, 60, 85])
 norm = BoundaryNorm(boundaries=bounds, ncolors=256)
 bins = np.arange(870, 1020 + 1, 5)
 bins_lat = np.arange(0, 75 + 1, 5)
 
 hist2d_kwargs = dict(
-    cmap="cubehelix_r",
+    cmap="cividis",
     norm=norm,
+    cmin=1,
 )
 
 
@@ -70,7 +71,7 @@ def main(
         )
         ax.plot(bins, bins, "--k")
 
-        print(counts.max())
+        print(np.nanmax(counts))
 
     for ax, subset in [
         (axes[1, 0], "H2017"),
@@ -113,7 +114,7 @@ def main(
             fa.mslp, np.abs(fa.lat), bins=[bins, bins_lat], **hist2d_kwargs
         )
         ax.set_title("FA$_\\mathrm{EI}$ " + f"{subset}")
-        print(counts.max())
+        print(np.nanmax(counts))
 
     axes[0, 0].set_xlim(bins[0], bins[-1])
     axes[0, 0].set_xticks(range(bins[0], bins[-1] + 1, 30))
