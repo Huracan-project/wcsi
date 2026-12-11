@@ -12,18 +12,20 @@ from wcsi.summary import filters
 NATURES = nature_labels["wcsi"]
 
 
-def main(table, tracks, ibtracs):
+def main(table, tracks, ibtracs, subset="hits"):
     """Return missed-storm densities grouped by nearby ERA5 nature."""
     table = filters.year(table, 2007)
-    _hits, misses, _false_alarms, _invests = filters.categories(
-        table, "WCSI", invests=True
-    )
-    tracks = tracks.hrcn.sel_id(np.unique(misses.id_era5))
+    tables = filters.categories(table, "WCSI", invests=True)
 
-    ibtracs = ibtracs.hrcn.sel_id(misses.id_ibtracs)
-    ibtracs = ibtracs.isel(
-        record=np.isin(ibtracs.nature, ["TS", "MX", "NR", "DS"])
-    )
+    if subset == "misses":
+        table = tables[1]
+    elif subset == "hits":
+        table = tables[0]
+
+    tracks = tracks.hrcn.sel_id(np.unique(table.id_era5))
+
+    ibtracs = ibtracs.hrcn.sel_id(table.id_ibtracs)
+    ibtracs = ibtracs.isel(record=ibtracs.nature == "TS")
 
     df_ibtracs = ibtracs[["track_id", "lon", "lat", "time"]].to_dataframe()
     df_era5 = tracks[["track_id", "lon", "lat", "time", "nature"]].to_dataframe()
@@ -54,11 +56,11 @@ def main(table, tracks, ibtracs):
             )
         )
 
-    ibtracs = ibtracs.hrcn.sel_id(misses[misses.id_era5 == -1].id_ibtracs)
-    densities.append(
-        ibtracs.hrcn.get_density(bin_size=5, lon_range=(-180, 180))
-    )
+    if subset == "misses":
+        ibtracs = ibtracs.hrcn.sel_id(table[table.id_era5 == -1].id_ibtracs)
+        densities.append(ibtracs.hrcn.get_density(bin_size=5, lon_range=(-180, 180)))
 
-    return xr.concat(densities, dim="nature").assign_coords(
-        nature=[*NATURES, "NA"]
-    )
+        return xr.concat(densities, dim="nature").assign_coords(nature=[*NATURES, "NA"])
+
+    else:
+        return xr.concat(densities, dim="nature").assign_coords(nature=[*NATURES])

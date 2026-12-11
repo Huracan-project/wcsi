@@ -27,9 +27,7 @@ def main(table, tracks, ibtracs):
 
     ibtracs_ids = np.unique(misses.id_ibtracs)
     ibtracs = ibtracs.hrcn.sel_id(ibtracs_ids)
-    ibtracs = ibtracs.isel(
-        record=np.isin(ibtracs.nature, ["TS", "MX", "NR", "DS"])
-    )
+    ibtracs = ibtracs.isel(record=ibtracs.nature == "TS")
     misses_density = ibtracs.hrcn.get_density(bin_size=5, method="line")
 
     return xr.Dataset(
