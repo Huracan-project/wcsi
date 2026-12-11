@@ -83,6 +83,7 @@ def classify_tracks(ibtracs, track_ids):
         vort_threshold=None,
         intensification_threshold=FLAT_INTENSIFICATION_THRESHOLD,
         npoints=MIN_CONSECUTIVE_POINTS,
+        filter_all=np.isin(ibtracs.nature, VALID_NATURES),
     )
     istclike_flat = np.unique(ibtracs.track_id[istclike_flat])
 
