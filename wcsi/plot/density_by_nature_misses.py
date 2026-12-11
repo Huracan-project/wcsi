@@ -15,7 +15,7 @@ def main(
     *,
     cmap="cividis",
     plot_order=("Vo", "Wk", "BC", "Tr", "MV", "Ot"),
-    bounds=(1, 2, 5, 10, 20, 30, 40, 60),
+    bounds=(1, 2, 5, 10, 15, 20, 30, 43),
 ):
     # Density by four different categories
     fig, axes = plt.subplots(
@@ -24,7 +24,7 @@ def main(
         sharex="all",
         sharey="all",
         figsize=(8, 7),
-        subplot_kw=dict(projection=EqualEarth()),
+        subplot_kw=dict(projection=EqualEarth(central_longitude=180)),
     )
     norm = BoundaryNorm(boundaries=bounds, ncolors=256)
     axes = axes.flatten()

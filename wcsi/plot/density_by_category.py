@@ -20,7 +20,7 @@ def main(
         sharex="all",
         sharey="all",
         figsize=(8, 5),
-        subplot_kw=dict(projection=EqualEarth()),
+        subplot_kw=dict(projection=EqualEarth(central_longitude=180)),
     )
     norm = BoundaryNorm(boundaries=bounds, ncolors=256)
     axes = axes.flatten()
@@ -41,7 +41,7 @@ def main(
         axes[n].coastlines()
         axes[n].gridlines()
         axes[n].set_title(f"{title}\n{d.ntracks.values[()]} tracks")
-        axes[n].text(0.05, 0.95, f"({ascii_lowercase[n]})", transform=axes[n].transAxes)
+        axes[n].text(0.05, 1.05, f"({ascii_lowercase[n]})", transform=axes[n].transAxes)
 
     fig.subplots_adjust(bottom=0.15)
     cbar_ax = fig.add_axes((0.1, 0.05, 0.8, 0.05))
